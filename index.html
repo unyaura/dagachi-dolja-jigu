@@ -30,7 +30,14 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #bar i{display:block;height:100%}
 #legend{display:flex;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--dim)}
 #legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:var(--c)}
-#best{font-size:14px;color:var(--dim)}
+#best{font-size:14px;max-width:980px}
+#best h3{margin:6px 0 4px;font-size:18px;font-weight:400}
+#best ol{margin:0;padding:0;list-style:none;display:grid;gap:3px}
+#best li{display:grid;grid-template-columns:2em 4.5em 4.5em minmax(0,1fr) auto;gap:8px;align-items:center;background:#14254a;border-radius:8px;padding:5px 10px}
+#best li:first-child{background:#5a3a10;color:#ffd21f}
+#best li b{font-weight:400;color:var(--acc)}#best li:first-child b{color:#ffd21f}
+#best li span:nth-child(4){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#best li small{color:var(--dim)}
 .fine{font-size:13px;color:#7f8fb0}
 /* game */
 #game{background:#000}
@@ -415,7 +422,11 @@ $('rdir').onclick = () => route && pick(route.lat0, route.lon0);
 new ResizeObserver(drawMap).observe(map);
 let bests = [];
 try { bests = JSON.parse(localStorage.getItem('dgj-best') || '[]'); } catch (e) {}
-const showBest = () => { $('best').textContent = bests.length ? '내 기록: ' + bests.slice(0, 5).map(b => `${b.score}점 (${b.city})`).join(' · ') : ''; };
+const esc = v => String(v).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
+const showBest = () => {
+  $('best').innerHTML = bests.length ? '<h3>내 기록 TOP 10</h3><ol>' + bests.slice(0, 10).map((b, i) =>
+    `<li><b>${i + 1}</b><span>${esc(b.score)}점</span><span>${esc(fmt(b.t))}</span><span>${esc(b.city)}</span><small>${b.d ? esc(b.d) : ''}</small></li>`).join('') + '</ol>' : '';
+};
 showBest();
 // ---------- 3D ----------
 let renderer, scene, cam, giant, groundTiles = [], rainPts, curveU = {value: 0.003};
@@ -761,7 +772,7 @@ function renderItems() { $('items').innerHTML = [...G.items].map(id => `<span>${
 function finish() {
   if (G.done) return; G.done = true;
   const score = Math.round(route.par / G.t * 1000);
-  const near = nearCity(route.lat0, route.lon0, 4);
+  const near = bigCity(route.lat0, route.lon0, 4);
   const city = near ? near[0] : `${route.lat0.toFixed(0)}°,${route.lon0.toFixed(0)}°`;
   $('escore').textContent = score + '점';
   const pct = (route.par / G.t - 1) * 100;
@@ -769,7 +780,10 @@ function finish() {
     ['기록', fmt(G.t)], ['기준시간', fmt(route.par)], ['기준 대비', (pct >= 0 ? '+' : '') + pct.toFixed(1) + '% 빠름'.replace('빠름', pct >= 0 ? '빠름' : '느림')],
     ['코인', G.coins], ['랜드마크 점프', G.lmk], ['넘어짐', G.falls], ['출발', city],
   ].map(([a, b]) => `<b>${a}</b><span>${String(b).replace(/[&<>"']/g, '')}</span>`).join('');
-  bests.push({score, city, t: +G.t.toFixed(2)}); bests.sort((a, b) => b.score - a.score); bests = bests.slice(0, 10);
+  const now = new Date(), me = {score, city, t: +G.t.toFixed(2), d: `${now.getMonth() + 1}/${now.getDate()}`, id: now.getTime()};
+  bests.push(me); bests.sort((a, b) => b.score - a.score); bests = bests.slice(0, 10);
+  const rank = bests.indexOf(me) + 1;
+  $('escore').textContent = score + '점' + (rank === 1 ? ' · 신기록!' : rank ? ` · 내 기록 ${rank}위` : '');
   try { localStorage.setItem('dgj-best', JSON.stringify(bests)); } catch (e) {}
   showBest();
   $('end').classList.add('on');
@@ -927,7 +941,7 @@ addEventListener('keydown', e => {
 window.__dgj = {placeName, input: a => inputQ.push(a), pick, get G() { return G; }, get route() { return route; }, get course() { return course; }, step, render: d => render(d), hud};
 }
 </script>
-<div id="buildVer" style="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(4px + env(safe-area-inset-bottom));z-index:99999;font:11px/1.2 system-ui,sans-serif;color:#fff;opacity:.55;text-shadow:0 0 3px #000;pointer-events:none;white-space:nowrap">v2026.12.16 17:02 KST</div>
+<div id="buildVer" style="position:fixed;left:50%;transform:translateX(-50%);bottom:calc(4px + env(safe-area-inset-bottom));z-index:99999;font:11px/1.2 system-ui,sans-serif;color:#fff;opacity:.55;text-shadow:0 0 3px #000;pointer-events:none;white-space:nowrap">v2026.12.16 17:03 KST</div>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js'));</script>
 </body>
 </html>
