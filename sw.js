@@ -1,5 +1,5 @@
 // 네트워크 우선: 온라인이면 항상 최신 게임을 받고, 오프라인이면 캐시로 실행
-const CACHE = 'dolja-v1';
+const CACHE = 'dolja-v2';
 self.addEventListener('install', e => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

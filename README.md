@@ -12,4 +12,5 @@
 게임은 최신 프로토타입을 복사하는 방식으로 업데이트합니다.
 1. 프로젝트의 최신 `prototype/index.html`(game.src.html + world.json 빌드 결과)을 이 폴더의 상위 `prototype/`에 둡니다.
 2. `sh update.sh` 를 실행하면 PWA 태그가 들어간 새 `index.html`이 만들어집니다.
+   화면 아래 가운데에 빌드 시각(KST) 버전 표시가 자동으로 찍혀서, 지금 어떤 버전이 올라가 있는지 알 수 있습니다.
 3. 커밋하고 푸시하면 1~2분 뒤 Pages에 반영됩니다.
