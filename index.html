@@ -58,6 +58,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .ft{position:absolute;bottom:calc(26px + env(safe-area-inset-bottom));width:min(30vw,128px);height:min(30vw,128px);border-radius:28px;background:#ffffff2e;border:2px solid #ffffff66;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:15px;color:#fff;pointer-events:auto;touch-action:none;text-shadow:0 1px 2px #000}
 .ft b{font-weight:400;font-size:34px;line-height:1}
 .ft.need{border-color:#ffd21f;box-shadow:0 0 0 4px #ffd21f88;animation:nd .5s infinite alternate}@keyframes nd{to{background:#ffd21f55}}@media(prefers-reduced-motion:reduce){.ft.need{animation:none}}
+.ft.up{transform:translateY(-14px);background:#ff7a2f88}
+.ft::before{content:"↑ 밀면 점프";position:absolute;top:6px;font-size:11px;opacity:.8}
 .ft.dn{background:#ffffff66;transform:scale(.95)}
 #fl{left:12px}#fr{right:12px}
 #prog{bottom:auto;top:calc(100% - 14px - env(safe-area-inset-bottom))}
@@ -100,7 +102,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div id="legend"></div>
     <div id="best"></div>
   </div>
-  <p class="fine">조작: 양옆 왼발·오른발을 번갈아 누르면 걸어요. 빨리 번갈아 누를수록 빨라지고, 안 누르면 아주 천천히 걸어요. 앞에 건물이 있으면 발 버튼이 쿵, 산이면 파기, 바다에서는 헤엄이 돼요. 양발을 동시에 누르면 점프해서 건물과 랜드마크를 넘어요. 바람·비·눈길에서는 몸이 기울어요. 노랗게 깜빡이는 발을 더 눌러서 버티세요. 키보드: ← → 발, ← → 동시에 또는 ↑ 점프.</p>
+  <p class="fine">조작: 양옆 왼발·오른발을 번갈아 누르면 걸어요. 빨리 번갈아 누를수록 빨라지고, 안 누르면 아주 천천히 걸어요. 앞에 건물이 있으면 발 버튼이 쿵, 산이면 파기, 바다에서는 헤엄이 돼요. 아무 발 버튼이나 누른 채 위로 밀면 점프해서 건물과 랜드마크를 넘어요. 바람·비·눈길에서는 몸이 기울어요. 노랗게 깜빡이는 발을 더 눌러서 버티세요. 키보드: ← → 발, ↑ 점프.</p>
   <p class="fine">회색 박스 프로토타입: 바닥과 지도 사진은 NASA Blue Marble(퍼블릭 도메인), 육지·바다는 Natural Earth(world-atlas), 나라 이름은 i18n-iso-countries, 도시는 GeoNames(all-the-cities, CC BY 4.0) 기준이고, 산맥·사막·날씨는 대략적인 손 지정값이에요. 기울이기는 앱 버전에서 넣어요.</p>
 </section>
 
@@ -869,8 +871,8 @@ function hud() {
   else if (idle && !bal && !(o && front < stopD(o) + 3)) h = '왼발·오른발을 번갈아 누르면 빨리 걸어요';
   else if (t === 'sea') h = '바다! 왼발·오른발을 번갈아 눌러 헤엄';
   else if (o && o.kind === 'mtn' && front < stopD(o) + 10) h = '산! 발 버튼을 연타해서 파기';
-  else if (o && o.kind === 'lmk' && front < 30) h = `${o.name}! 양발 동시에 눌러 점프`;
-  else if (o && o.kind === 'blk' && front < 10) h = '건물! 발 버튼으로 쿵, 양발 동시에 눌러 점프';
+  else if (o && o.kind === 'lmk' && front < 30) h = `${o.name}! 발을 위로 밀어 점프`;
+  else if (o && o.kind === 'blk' && front < 10) h = '건물! 발 버튼으로 쿵, 발을 위로 밀면 점프';
   else if (bal) h = { wind: '바람!', rain: '비!', snow: '눈보라!', sand: '모래바람!', ice: '눈 쌓인 길!' }[bal] + (need ? ` ${need === 'L' ? '왼발' : '오른발'}을 더 눌러 버티기` : ' 번갈아 눌러 중심 잡기');
   hint(h);
   G.camT -= 1 / 60;
@@ -896,16 +898,13 @@ $('go').onclick = async () => {
 };
 // ---------- input ----------
 const gameEl = $('game');
-// both feet pressed together (within 0.15 s, other foot still down) = jump
-const feet = {L: {down: false, t: 0}, R: {down: false, t: 0}};
-function footDown(a) {
-  const now = performance.now(), o = feet[a === 'L' ? 'R' : 'L'];
-  feet[a].down = true; feet[a].t = now;
-  if (o.down && now - o.t < 150) inputQ.push('jump'); else inputQ.push(a);
-}
+// a foot press is a step; flicking a foot upward (swipe up from either foot) = jump
+const feet = {L: {down: false, y: 0, j: false}, R: {down: false, y: 0, j: false}};
+function footDown(a) { feet[a].down = true; inputQ.push(a); }
 const press = (id, a) => {
   const b = $(id);
-  b.addEventListener('pointerdown', e => { e.preventDefault(); if (!G) return; try { b.setPointerCapture(e.pointerId); } catch (_) {} footDown(a); b.classList.add('dn'); });
+  b.addEventListener('pointerdown', e => { e.preventDefault(); if (!G) return; try { b.setPointerCapture(e.pointerId); } catch (_) {} feet[a].y = e.clientY; feet[a].j = false; footDown(a); b.classList.add('dn'); });
+  b.addEventListener('pointermove', e => { const f = feet[a]; if (f.down && !f.j && f.y - e.clientY > 30) { f.j = true; inputQ.push('jump'); b.classList.add('up'); setTimeout(() => b.classList.remove('up'), 250); } });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => { b.classList.remove('dn'); feet[a].down = false; });
   b.addEventListener('contextmenu', e => e.preventDefault());
 };
