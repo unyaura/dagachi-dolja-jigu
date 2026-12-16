@@ -60,8 +60,6 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .ft.need{border-color:#ffd21f;box-shadow:0 0 0 4px #ffd21f88;animation:nd .5s infinite alternate}@keyframes nd{to{background:#ffd21f55}}@media(prefers-reduced-motion:reduce){.ft.need{animation:none}}
 .ft.dn{background:#ffffff66;transform:scale(.95)}
 #fl{left:12px}#fr{right:12px}
-#fj{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(34px + env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;background:#ff7a2f55;border:2px solid #ffb27f;color:#fff;pointer-events:auto;touch-action:none;font-size:16px}
-#fj.dn{background:#ff7a2faa}
 #prog{bottom:auto;top:calc(100% - 14px - env(safe-area-inset-bottom))}
 #mini{position:absolute;right:10px;top:62px;width:min(38vw,180px);aspect-ratio:2/1;border-radius:8px;border:2px solid #fff6;display:block}
 #items{position:absolute;right:10px;top:calc(68px + min(19vw,90px));display:flex;flex-direction:column;gap:4px;align-items:flex-end;font-size:13px}
@@ -102,7 +100,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div id="legend"></div>
     <div id="best"></div>
   </div>
-  <p class="fine">조작: 양옆 왼발·오른발을 번갈아 누르면 걸어요. 빨리 번갈아 누를수록 빨라지고, 안 누르면 아주 천천히 걸어요. 앞에 건물이 있으면 발 버튼이 쿵, 산이면 파기, 바다에서는 헤엄이 돼요. 가운데 점프로 건물과 랜드마크를 넘어요. 바람·비·눈길에서는 몸이 기울어요. 노랗게 깜빡이는 발을 더 눌러서 버티세요. 키보드: ← → 발, ↑ 또는 Space 점프.</p>
+  <p class="fine">조작: 양옆 왼발·오른발을 번갈아 누르면 걸어요. 빨리 번갈아 누를수록 빨라지고, 안 누르면 아주 천천히 걸어요. 앞에 건물이 있으면 발 버튼이 쿵, 산이면 파기, 바다에서는 헤엄이 돼요. 양발을 동시에 누르면 점프해서 건물과 랜드마크를 넘어요. 바람·비·눈길에서는 몸이 기울어요. 노랗게 깜빡이는 발을 더 눌러서 버티세요. 키보드: ← → 발, ← → 동시에 또는 ↑ 점프.</p>
   <p class="fine">회색 박스 프로토타입: 바닥과 지도 사진은 NASA Blue Marble(퍼블릭 도메인), 육지·바다는 Natural Earth(world-atlas), 나라 이름은 i18n-iso-countries, 도시는 GeoNames(all-the-cities, CC BY 4.0) 기준이고, 산맥·사막·날씨는 대략적인 손 지정값이에요. 기울이기는 앱 버전에서 넣어요.</p>
 </section>
 
@@ -118,7 +116,6 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div id="prog"></div><div id="me"></div>
     <button class="ft" id="fl" aria-label="왼발"><b>L</b>왼발</button>
     <button class="ft" id="fr" aria-label="오른발"><b>R</b>오른발</button>
-    <button id="fj" aria-label="점프">점프</button>
     <div class="ov" id="shop"><div class="card">
       <h2>떠돌이 상점</h2>
       <div class="fine">상점에 있는 동안 시간이 멈춰요. 코인 <span id="scoin"></span></div>
@@ -872,8 +869,8 @@ function hud() {
   else if (idle && !bal && !(o && front < stopD(o) + 3)) h = '왼발·오른발을 번갈아 누르면 빨리 걸어요';
   else if (t === 'sea') h = '바다! 왼발·오른발을 번갈아 눌러 헤엄';
   else if (o && o.kind === 'mtn' && front < stopD(o) + 10) h = '산! 발 버튼을 연타해서 파기';
-  else if (o && o.kind === 'lmk' && front < 30) h = `${o.name}! 점프로 넘기`;
-  else if (o && o.kind === 'blk' && front < 10) h = '건물! 발 버튼으로 쿵, 점프로 넘기';
+  else if (o && o.kind === 'lmk' && front < 30) h = `${o.name}! 양발 동시에 눌러 점프`;
+  else if (o && o.kind === 'blk' && front < 10) h = '건물! 발 버튼으로 쿵, 양발 동시에 눌러 점프';
   else if (bal) h = { wind: '바람!', rain: '비!', snow: '눈보라!', sand: '모래바람!', ice: '눈 쌓인 길!' }[bal] + (need ? ` ${need === 'L' ? '왼발' : '오른발'}을 더 눌러 버티기` : ' 번갈아 눌러 중심 잡기');
   hint(h);
   G.camT -= 1 / 60;
@@ -899,22 +896,30 @@ $('go').onclick = async () => {
 };
 // ---------- input ----------
 const gameEl = $('game');
+// both feet pressed together (within 0.15 s, other foot still down) = jump
+const feet = {L: {down: false, t: 0}, R: {down: false, t: 0}};
+function footDown(a) {
+  const now = performance.now(), o = feet[a === 'L' ? 'R' : 'L'];
+  feet[a].down = true; feet[a].t = now;
+  if (o.down && now - o.t < 150) inputQ.push('jump'); else inputQ.push(a);
+}
 const press = (id, a) => {
   const b = $(id);
-  b.addEventListener('pointerdown', e => { e.preventDefault(); if (!G) return; try { b.setPointerCapture(e.pointerId); } catch (_) {} inputQ.push(a); b.classList.add('dn'); });
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => b.classList.remove('dn'));
+  b.addEventListener('pointerdown', e => { e.preventDefault(); if (!G) return; try { b.setPointerCapture(e.pointerId); } catch (_) {} footDown(a); b.classList.add('dn'); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(ev, () => { b.classList.remove('dn'); feet[a].down = false; });
   b.addEventListener('contextmenu', e => e.preventDefault());
 };
-press('fl', 'L'); press('fr', 'R'); press('fj', 'jump');
+press('fl', 'L'); press('fr', 'R');
 gameEl.addEventListener('touchmove', e => e.preventDefault(), {passive: false});
 const hold = (id, k) => { const b = $(id); b.style.touchAction = 'none'; b.addEventListener('pointerdown', e => { e.preventDefault(); if (G) G[k] = true; }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => G && (G[k] = false)); };
 
+addEventListener('keyup', e => { if (e.key === 'ArrowLeft') feet.L.down = false; if (e.key === 'ArrowRight') feet.R.down = false; });
 addEventListener('keydown', e => {
   if (!G || !$('game').classList.contains('on')) return;
   if (e.repeat && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
   if (e.repeat) return;
-  if (e.key === 'ArrowLeft') { inputQ.push('L'); e.preventDefault(); }
-  else if (e.key === 'ArrowRight') { inputQ.push('R'); e.preventDefault(); }
+  if (e.key === 'ArrowLeft') { footDown('L'); e.preventDefault(); }
+  else if (e.key === 'ArrowRight') { footDown('R'); e.preventDefault(); }
   else if (e.key === 'ArrowUp' || e.key === ' ') { inputQ.push('jump'); e.preventDefault(); }
 
 });
